@@ -1,13 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, LockKeyhole, Mail, X } from 'lucide-react';
 import { getSecurityQuestionForEmail, resetPasswordWithSecurityAnswer } from '../api';
-
-const passwordRules = [
-  { label: '8+ characters', test: (value) => value.length >= 8 },
-  { label: 'One capital letter', test: (value) => /[A-Z]/.test(value) },
-  { label: 'One number', test: (value) => /\d/.test(value) },
-  { label: 'One special character', test: (value) => /[^A-Za-z0-9]/.test(value) },
-];
+import { PASSWORD_RULES } from '../passwordRules';
 
 export function ForgotPasswordPage({ onBackToLogin }) {
   const [step, setStep] = useState('email');
@@ -21,7 +15,7 @@ export function ForgotPasswordPage({ onBackToLogin }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const isPasswordValid = passwordRules.every((rule) => rule.test(password));
+  const isPasswordValid = PASSWORD_RULES.every((rule) => rule.test(password));
   const passwordsMatch = password.length > 0 && password === confirmPassword;
 
   const handleFindAccount = async (event) => {
@@ -89,7 +83,7 @@ export function ForgotPasswordPage({ onBackToLogin }) {
             <div className="input-wrap"><LockKeyhole size={18} /><input value={password} onChange={(event) => setPassword(event.target.value)} type={showPassword ? 'text' : 'password'} placeholder="Create a new password" autoComplete="new-password" required /><button className="input-action" type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
           </label>
           <div className="password-rules" aria-live="polite">
-            {passwordRules.map((rule) => {
+            {PASSWORD_RULES.map((rule) => {
               const isValid = rule.test(password);
               return <span className={isValid ? 'is-valid' : 'is-invalid'} key={rule.label}>{isValid ? <Check size={13} /> : <X size={13} />}{rule.label}</span>;
             })}

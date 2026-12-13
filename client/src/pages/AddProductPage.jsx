@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Pencil, Plus, ScanBarcode, Search, X } from 'lucide-react';
 import { BarcodeScanner } from '../BarcodeScanner';
-import { getCategories } from '../api';
+import { getCategories, lookupProductByBarcode } from '../api';
 import { emptyProduct, productFields } from './productFields';
 
 function AddProductPage({ products, onAddProduct, onUpdateProduct, onBack }) {
@@ -41,12 +41,7 @@ function AddProductPage({ products, onAddProduct, onUpdateProduct, onBack }) {
     }));
     setScanMessage({ text: `Scanned ${code}. Looking up the product name…`, isError: false });
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      const response = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,quantity`, { signal: controller.signal });
-      clearTimeout(timer);
-      const data = await response.json();
-      const found = data?.status === 1 ? data.product : null;
+      const found = await lookupProductByBarcode(code);
       // "400 g e": the trailing e / ℮ is the EU "estimated quantity" mark, not part of the name.
       const quantity = (found?.quantity || '').replace(/\s*[e℮]\s*$/i, '').trim();
       const title = found?.product_name?.trim() || '';

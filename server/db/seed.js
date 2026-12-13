@@ -169,8 +169,8 @@ async function seedMainAccount() {
   for (const employee of employees) {
     const member = await call('POST', '/team-members', { ...employee, status: 'active', enableLogin: true }, token);
     const login = await call('POST', '/auth/employee-login', { warehouseId: admin.warehouseId, empId: employee.empId, password: member.tempPassword });
-    await call('PUT', '/auth/employee-password', { currentPassword: member.tempPassword, newPassword: EMPLOYEE_PASSWORD }, login.token);
-    employeeTokens[employee.empId] = login.token;
+    const updated = await call('PUT', '/auth/employee-password', { currentPassword: member.tempPassword, newPassword: EMPLOYEE_PASSWORD }, login.token);
+    employeeTokens[employee.empId] = updated.token;
   }
   await call('POST', '/team-members', { name: 'Meera Nair', role: 'staff', status: 'active', email: 'meera@stockit.demo', phone: '9848000555', notes: 'Part-time, weekends. No login.' }, token);
   await call('POST', '/team-members', { name: 'Rahul Verma', role: 'staff', status: 'invited', email: 'rahul@stockit.demo', enableLogin: true, empId: 'EMP004', permissions: READ_ONLY, notes: 'Left in October; access disabled.' }, token);

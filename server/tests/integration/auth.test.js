@@ -174,6 +174,9 @@ describe('API: password recovery by security question', () => {
 
     const newLogin = await api().post('/api/auth/login').send({ email: admin.email, password: 'NewPass@123' });
     expect(newLogin.status).toBe(200);
+
+    const oldTokenCheck = await api().get('/api/settings').set(admin.auth);
+    expect(oldTokenCheck.status).toBe(401);
   });
 });
 
@@ -190,6 +193,16 @@ describe('API: account settings', () => {
   test('IT-26 refuses a password change when the current password is wrong', async () => {
     const res = await api().put('/api/auth/password').set(admin.auth).send({ currentPassword: 'Nope@1234', newPassword: 'Another@123' });
     expect(res.status).toBe(401);
+  });
+
+  test('IT-26b changing admin password revokes old tokens and returns a fresh token', async () => {
+    const res = await api().put('/api/auth/password').set(admin.auth).send({ currentPassword: admin.password, newPassword: 'Changed@1234' });
+    expect(res.status).toBe(200);
+    expect(res.body.token).toEqual(expect.any(String));
+
+    expect((await api().get('/api/settings').set(admin.auth)).status).toBe(401);
+    expect((await api().get('/api/settings').set({ Authorization: `Bearer ${res.body.token}` })).status).toBe(200);
+    admin.auth = { Authorization: `Bearer ${res.body.token}` };
   });
 
   test('IT-27 saves preferences and falls back to the default currency symbol', async () => {

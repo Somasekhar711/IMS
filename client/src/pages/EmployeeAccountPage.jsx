@@ -20,7 +20,10 @@ function EmployeeAccountPage({ user }) {
     }
 
     try {
-      await updateEmployeePassword(currentPassword, newPassword);
+      const result = await updateEmployeePassword(currentPassword, newPassword);
+      if (result?.token) {
+        localStorage.setItem('stockit_token', result.token);
+      }
       setPasswordMessage('Password updated successfully');
       setCurrentPassword('');
       setNewPassword('');

@@ -136,14 +136,18 @@ router.put('/:id', async (req, res) => {
       mustChangePassword = true;
     }
 
+    const shouldBumpTokenVersion = !enableLogin || resetPassword;
+
     const result = await pool.query(`
       UPDATE team_members
       SET name = $1, email = $2, phone = $3, role = $4, status = $5, notes = $6, emp_id = $7,
           password_hash = $8, permissions = $9,
-          must_change_password = COALESCE($10, must_change_password), updated_at = NOW()
+          must_change_password = COALESCE($10, must_change_password),
+          token_version = CASE WHEN $13::boolean THEN token_version + 1 ELSE token_version END,
+          updated_at = NOW()
       WHERE id = $11 AND owner_user_id = $12
       RETURNING id, name, email, phone, role, status, notes, created_at, emp_id, password_hash, permissions, must_change_password
-    `, [trimmedName, email?.trim() || null, phone?.trim() || null, role, status, notes?.trim() || null, finalEmpId, passwordHash, JSON.stringify(permissions), mustChangePassword ?? null, id, req.user.id]);
+    `, [trimmedName, email?.trim() || null, phone?.trim() || null, role, status, notes?.trim() || null, finalEmpId, passwordHash, JSON.stringify(permissions), mustChangePassword ?? null, id, req.user.id, shouldBumpTokenVersion]);
 
     if (result.rowCount === 0) return res.status(404).json({ message: 'Team member not found' });
 

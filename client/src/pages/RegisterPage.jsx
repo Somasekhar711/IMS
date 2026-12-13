@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Dot, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldQuestion, UserRound, X } from 'lucide-react';
 import { getSecurityQuestions } from '../api';
-
-const passwordRules = [
-  { label: '8+ characters', test: (value) => value.length >= 8 },
-  { label: 'One capital letter', test: (value) => /[A-Z]/.test(value) },
-  { label: 'One number', test: (value) => /\d/.test(value) },
-  { label: 'One special character', test: (value) => /[^A-Za-z0-9]/.test(value) },
-];
+import { PASSWORD_RULES } from '../passwordRules';
 
 export function RegisterPage({ onRegister, error }) {
   const [fullName, setFullName] = useState('');
@@ -28,7 +22,7 @@ export function RegisterPage({ onRegister, error }) {
     }).catch(() => {});
   }, []);
 
-  const isPasswordValid = passwordRules.every((rule) => rule.test(password));
+  const isPasswordValid = PASSWORD_RULES.every((rule) => rule.test(password));
   const passwordsMatch = password.length > 0 && password === confirmPassword;
 
   const handleSubmit = async (event) => {
@@ -66,7 +60,7 @@ export function RegisterPage({ onRegister, error }) {
           <div className="input-wrap"><LockKeyhole size={18} /><input value={password} onChange={(event) => setPassword(event.target.value)} type={showPassword ? 'text' : 'password'} placeholder="Create a password" autoComplete="new-password" required /><button className="input-action" type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
         </label>
         <div className={`password-rules ${password ? '' : 'is-pristine'}`} aria-live="polite">
-          {passwordRules.map((rule) => {
+          {PASSWORD_RULES.map((rule) => {
             const isValid = rule.test(password);
             // Before anything is typed the rules are shown as neutral hints, not as errors.
             if (!password) return <span key={rule.label}><Dot size={13} />{rule.label}</span>;

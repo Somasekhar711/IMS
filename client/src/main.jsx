@@ -67,11 +67,12 @@ function App() {
   const handleEmployeeLogin = async (warehouseId, empId, password, portal) => {
     try {
       const user = await employeeLogin(warehouseId, empId, password, portal);
-      persistSession(user);
       setAuthError('');
       if (user.mustChangePassword) {
-        setPendingEmployeeChange({ tempPassword: password });
+        // Keep the temporary token in memory only so refreshing does not bypass the required password change.
+        setPendingEmployeeChange({ user, tempPassword: password });
       } else {
+        persistSession(user);
         setIsLoggedIn(true);
       }
     } catch (error) {
@@ -79,12 +80,14 @@ function App() {
     }
   };
 
-  const handleEmployeePasswordChanged = () => {
-    setCurrentUser((current) => {
-      const next = { ...current, mustChangePassword: false };
-      localStorage.setItem('stockit_user', JSON.stringify(next));
-      return next;
-    });
+  const handleEmployeePasswordChanged = (newToken) => {
+    if (pendingEmployeeChange?.user) {
+      persistSession({
+        ...pendingEmployeeChange.user,
+        token: newToken || pendingEmployeeChange.user.token,
+        mustChangePassword: false,
+      });
+    }
     setPendingEmployeeChange(null);
     setIsLoggedIn(true);
   };
@@ -144,7 +147,7 @@ function App() {
           <div className="mobile-brand"><div className="brand-mark"><Package size={18} /></div><span>StockIt</span></div>
 
           {pendingEmployeeChange ? (
-            <ForceEmployeePasswordChange tempPassword={pendingEmployeeChange.tempPassword} onChanged={handleEmployeePasswordChanged} />
+            <ForceEmployeePasswordChange tempPassword={pendingEmployeeChange.tempPassword} tempToken={pendingEmployeeChange.user.token} onChanged={handleEmployeePasswordChanged} />
           ) : authView === 'forgot' ? (
             <ForgotPasswordPage onBackToLogin={() => switchMode('login')} />
           ) : (

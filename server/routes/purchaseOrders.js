@@ -4,28 +4,10 @@ import { validateIdParam } from '../middleware/validateId.js';
 import { authRequired } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/permissions.js';
 import { logActivity } from '../config/activityLog.js';
+import { isValidOrderDate, normalizeOrderItems } from '../config/orderHelpers.js';
 
 const router = express.Router();
 router.param('id', validateIdParam);
-
-function normalizeItems(items) {
-  if (!Array.isArray(items) || items.length === 0) return null;
-
-  const normalized = [];
-  for (const item of items) {
-    const productId = String(item?.productId ?? '');
-    const quantity = Number(item?.quantity);
-    const unitCost = Number(item?.unitCost);
-
-    if (!/^\d+$/.test(productId)) return null;
-    if (!Number.isInteger(quantity) || quantity <= 0) return null;
-    if (!Number.isFinite(unitCost) || unitCost < 0) return null;
-
-    normalized.push({ productId, quantity, unitCost, lineTotal: Math.round(quantity * unitCost * 100) / 100 });
-  }
-
-  return normalized;
-}
 
 function mapOrder(row) {
   return {
@@ -82,9 +64,12 @@ router.get('/', authRequired, requirePermission('purchaseOrders', 'read'), async
 
 router.post('/', authRequired, requirePermission('purchaseOrders', 'write'), async (req, res) => {
   const { supplierId, orderDate, reference, notes } = req.body;
-  const items = normalizeItems(req.body.items);
+  const items = normalizeOrderItems(req.body.items, 'unitCost');
 
   if (!items) return res.status(400).json({ message: 'At least one valid line item (product, quantity, unit cost) is required' });
+  if (!isValidOrderDate(orderDate)) {
+    return res.status(400).json({ message: 'Order date must be a valid date (YYYY-MM-DD)' });
+  }
 
   const client = await pool.connect();
   try {
@@ -179,7 +164,7 @@ router.delete('/:id', authRequired, requirePermission('purchaseOrders', 'write')
   try {
     await client.query('BEGIN');
 
-    const order = await client.query('SELECT id FROM purchase_orders WHERE id = $1 AND owner_user_id = $2', [id, req.user.id]);
+    const order = await client.query('SELECT id FROM purchase_orders WHERE id = $1 AND owner_user_id = $2 FOR UPDATE', [id, req.user.id]);
     if (order.rowCount === 0) {
       await client.query('ROLLBACK');
       return res.status(404).json({ message: 'Purchase order not found' });

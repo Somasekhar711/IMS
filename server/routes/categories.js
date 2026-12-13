@@ -8,7 +8,7 @@ import { logActivity } from '../config/activityLog.js';
 const router = express.Router();
 router.param('id', validateIdParam);
 
-router.get('/', authRequired, requirePermission('categories', 'read'), (req, res) => {
+router.get('/', authRequired, requirePermission('categories', 'read'), async (req, res) => {
   const search = (req.query.search || '').trim();
 
   let query = `
@@ -32,12 +32,8 @@ router.get('/', authRequired, requirePermission('categories', 'read'), (req, res
 
   query += ' GROUP BY c.id, c.name, c.description, c.created_at ORDER BY c.name ASC';
 
-  pool.query(query, params, (err, result) => {
-    if (err) {
-      console.error('Database error', err);
-      return res.status(500).json({ message: 'Server error' });
-    }
-
+  try {
+    const result = await pool.query(query, params);
     return res.json(result.rows.map((row) => ({
       id: row.id,
       name: row.name,
@@ -45,7 +41,10 @@ router.get('/', authRequired, requirePermission('categories', 'read'), (req, res
       createdAt: row.created_at,
       productCount: Number(row.product_count),
     })));
-  });
+  } catch (err) {
+    console.error('Database error', err);
+    return res.status(500).json({ message: 'Server error' });
+  }
 });
 
 router.post('/', authRequired, requirePermission('categories', 'write'), async (req, res) => {

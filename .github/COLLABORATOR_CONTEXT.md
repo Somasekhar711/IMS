@@ -1,117 +1,99 @@
 # StockIt Collaborator Context
 
-This document is the current handoff context for collaborators and Copilot sessions working on StockIt.
+This is the current handoff reference for contributors working on StockIt.
 
 ## Project
 
-StockIt is an inventory management system planned with the PERN stack:
+StockIt is a web-based inventory management system for small businesses. It uses PostgreSQL for persistent storage, Express and Node.js for the REST API, and React with Vite for the browser client.
 
-- PostgreSQL: database
-- Express and Node.js: backend API
-- React and Vite: frontend
+Repository: <https://github.com/Somasekhar711/IMS>
 
-The repository is hosted at https://github.com/Somasekhar711/IMS.
+## Current state
 
-## Current Repository State
+The application is implemented end to end. The React client in `client/` calls the Express API in `server/`, and the API stores account-scoped data in PostgreSQL. The schema is built by 19 ordered migrations in `server/db/`.
 
-The frontend is implemented in `client/`. The `server/` directory contains the Express backend and numbered database migrations.
+The project includes unit tests, API integration tests, Selenium browser tests, and JUnit black-box API tests. The documented test result is 157 passing runs. See `docs/TESTING.md` for the test plan and results.
 
-The initial database migration is available at `server/db/001_initial_schema.sql`. Product ownership is added by `002_product_ownership.sql`, and pre-existing products are assigned by `003_backfill_product_owners.sql`.
+## Implemented features
 
-Authentication, product data, and stock updates are connected to the Express API and PostgreSQL. Product data is scoped to the authenticated account and persists across page refreshes.
+### Authentication and access control
 
-## Implemented Features
+- Admin registration and sign-in using JWTs
+- Password-strength validation on both client and server
+- Password recovery using a stored security question and bcrypt-hashed answer
+- Admin profile, password, security-question, and preference management
+- Employee sign-in using warehouse ID, employee ID, and password
+- Required first password change for an employee account using a temporary password
+- Per-module employee permissions: `none`, `read`, or `write`
+- Server-enforced account isolation and employee permissions
 
-### Authentication
+### Inventory operations
 
-- Login UI in `client/src/pages/LoginPage.jsx`
-- Registration UI in `client/src/pages/RegisterPage.jsx`
-- Login and registration mode switching
-- Password visibility controls
-- Registration password requirements:
-  - At least 8 characters
-  - One uppercase letter
-  - One number
-  - One special character
-- Confirm-password matching feedback
+- Product create, search, update, and delete
+- Product fields for HSN, category, price, GST, discount, manufacture/expiry dates, stock, and stock threshold
+- Category management with protection against deleting a category used by products
+- Stock adjustments with a reason
+- Inventory summaries, low-stock and out-of-stock indicators, and expiry alerts
+- Supplier and customer directories
+- Purchase orders with line items; saving an order adds stock
+- Sales orders with line items; saving an order removes stock and rejects overselling
+- Order deletion reverses its stock effect when the reversal is valid
+- Filterable stock movement ledger for purchases, sales, and manual adjustments
+- Reports for sales/purchase totals, order counts, top-selling products, and stock health over selected date ranges
 
-### Dashboard
+### Administration and audit
 
-- Dashboard UI in `client/src/pages/DashboardPage.jsx`
-- Responsive sidebar navigation on desktop
-- Hamburger navigation drawer on mobile
-- Summary cards for products, stock, value, low stock, out of stock, and expiring items
-- Dashboard-supported summary cards derive product and stock metrics from the API
-- Warehouse pulse empty state until movement history exists
-- Recent activity empty state until movement and purchase APIs exist
-- Summary cards and activity items select their related module
+- Account-scoped team roster and employee account creation
+- Admin-only activity log for create, update, and delete actions
+- User preferences, including currency symbol and low-stock alert setting
 
-### Products
+### Interface
 
-- Products list UI in `client/src/pages/ProductsListPage.jsx`
-- Add-product UI in `client/src/pages/AddProductPage.jsx`
-- Shared product field definitions in `client/src/pages/productFields.js`
-- Add-product form with HSN, name, price, category, GST, discount, dates, stock, and threshold fields
-- Product search by name, HSN, or category
-- Low-stock highlighting based on current stock and threshold
-- Edit and delete product interactions
-- Dashboard state mirrors product data loaded from the authenticated API while switching between the list and add screens
-- Product reads and writes are scoped to `products.owner_user_id`, so separate accounts have separate catalogs
+- Responsive dashboard with desktop sidebar and mobile navigation drawer
+- Dashboard cards derived from live product and stock data
+- Product search, notifications, recent movement panel, and module navigation
+- Shared stylesheet in `client/src/styles.css` and Lucide icons throughout the UI
 
-### Inventory
+## Key implementation flow
 
-- Inventory UI in `client/src/pages/InventoryPage.jsx`
-- Stock summary counts for total, healthy, low, and out-of-stock items
-- Search and status filters
-- Stock status indicators based on `stock_present` and `threshold_stock`
-- Add-stock and remove-stock adjustment modal
-- Stock adjustments update PostgreSQL through the authenticated API and refresh `stock_updated_date`
-- Stock movement history is not persisted yet; it will require the planned `inventory_movements` table
+1. `client/src/main.jsx` manages authentication state and stores the JWT session in browser local storage.
+2. After authentication, `DashboardPage.jsx` loads products and recent inventory movements, then renders feature pages based on the selected module.
+3. `client/src/api.js` centralizes authenticated API requests to `http://localhost:3000/api` by default; `VITE_API_URL` can override this for tests or deployment.
+4. `server/app.js` mounts each API router, applies CORS and JSON middleware, and returns JSON errors.
+5. Route middleware authenticates the JWT, determines whether the actor is an admin or employee, and enforces module permissions.
+6. PostgreSQL constraints and transactions preserve stock integrity during orders and reversals.
 
-## Important Client Flow
-
-`client/src/main.jsx` currently controls the top-level UI state:
-
-1. The app starts on the login page.
-2. Submitting the login form authenticates against the API and opens the dashboard.
-3. The dashboard navigation can switch to the Products list or Add Product screen.
-4. Product CRUD and inventory updates are persisted through the authenticated API and PostgreSQL.
-5. Dashboard identity comes from the authenticated user response; no default user is used.
-6. Other dashboard modules currently remain dashboard selections/placeholders until their pages are implemented.
-
-The login and registration flow uses JWT authentication. Purchase, sales, and movement history modules remain pending.
-
-## Project Structure
+## Project layout
 
 ```text
 IMS/
-├── .github/
-│   └── COLLABORATOR_CONTEXT.md
 ├── client/
-│   ├── src/
-│   │   ├── pages/
-│   │   │   ├── DashboardPage.jsx
-│   │   │   ├── AddProductPage.jsx
-│   │   │   ├── InventoryPage.jsx
-│   │   │   ├── LoginPage.jsx
-│   │   │   ├── ProductsListPage.jsx
-│   │   │   ├── productFields.js
-│   │   │   └── RegisterPage.jsx
-│   │   ├── main.jsx
-│   │   └── styles.css
-│   ├── index.html
-│   └── package.json
+│   └── src/                   # Pages, API client, settings context, styles, entry point
 ├── server/
-│   └── db/
-│       ├── 001_initial_schema.sql
-│       ├── 002_product_ownership.sql
-│       └── 003_backfill_product_owners.sql
+│   ├── config/                # Database, password, permission, and audit helpers
+│   ├── middleware/            # Authentication, permission, and ID validation
+│   ├── routes/                # Feature-specific REST endpoints
+│   ├── db/                    # Migrations, migration runner, and demo seed data
+│   └── tests/                 # Jest unit and integration tests
+├── e2e/                       # Selenium system tests and isolated stack helper
+├── junit/                     # JUnit black-box API tests
+├── docs/                      # Project report, test plan, and UML diagrams
 └── README.md
 ```
 
-## Local Development
+## Local development
 
-Run the client from the `client` directory:
+For a persistent PostgreSQL database, create `server/.env` from `server/.env.example`, then run:
+
+```bash
+cd server
+npm install
+npm run migrate
+npm run seed
+npm start
+```
+
+In another terminal, run the client:
 
 ```bash
 cd client
@@ -119,30 +101,45 @@ npm install
 npm run dev
 ```
 
-Create a production build with:
+The client runs at `http://localhost:5173/` and the API runs at `http://localhost:3000/` by default.
+
+For an isolated demo environment that starts a temporary PostgreSQL database, API, and client together:
 
 ```bash
-npm run build
+cd e2e
+npm install
+npm run stack
 ```
 
-The default development URL is `http://localhost:5173/`.
+Open `http://localhost:5174/`. Data in this isolated environment is discarded when the stack stops.
 
-## Working Conventions
+## Test commands
 
-- Keep each major page in its own file under `client/src/pages/`.
-- Preserve the existing StockIt visual language in `client/src/styles.css`.
-- Use `lucide-react` for interface icons; it is already installed in the client.
-- Keep frontend-only behavior explicit until the server API is implemented.
-- Do not commit `client/node_modules/` or `client/dist/`; they are ignored by `.gitignore`.
-- Run `npm run build` from `client/` after frontend changes.
-- Pull the latest `main` before starting collaborative work and push completed changes with a descriptive commit.
+```bash
+cd server
+npm test                 # Unit and API integration tests
+npm run test:coverage    # Test coverage report
 
-## Suggested Next Steps
+cd ../e2e
+npm test                 # Selenium browser tests
+npm run test:headed      # Visible browser demo run
+npm run test:junit       # JUnit black-box API tests
+```
 
-1. Initialize the Express server in `server/`.
-2. Add PostgreSQL connection and environment configuration.
-3. Create authentication endpoints and persist users securely.
-4. Connect login and registration forms to the API.
-5. Add product endpoints and replace ProductPage local state with API data.
-6. Add new numbered migrations for inventory movements, suppliers, purchases, and sales as those modules are implemented.
-7. Implement the remaining dashboard modules.
+## Working conventions
+
+- Keep client feature pages in `client/src/pages/` and server endpoints in their matching route file.
+- Put schema changes in a new, sequentially numbered migration; never modify a migration that may already have been run.
+- Enforce business rules and permission checks on the server, not only in the client.
+- Preserve account scoping in every data query and mutation.
+- Use the existing API helpers in `client/src/api.js` rather than scattering `fetch` calls through pages.
+- Run the applicable tests after implementation changes, and update `docs/TESTING.md` when test scope or results change.
+- Do not commit dependencies, built assets, `.env` files, screenshots, or test coverage output.
+
+## Potential future work
+
+- Production deployment configuration, CI/CD, and containerization
+- More advanced reports, exports, profit analysis, and forecasting
+- Email/SMS notifications and barcode support
+- Accessibility, performance/load, and penetration-testing work
+- More protected production session storage than browser local storage

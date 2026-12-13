@@ -14,6 +14,10 @@ function mapSettings(row) {
 }
 
 router.get('/', authRequired, async (req, res) => {
+  if (req.user.actorType === 'employee' && req.user.mustChangePassword) {
+    return res.status(403).json({ message: 'You must change your temporary password before continuing' });
+  }
+
   try {
     const result = await pool.query(
       'SELECT phone, currency_symbol, low_stock_alert_enabled FROM users WHERE id = $1',

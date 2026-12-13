@@ -15,7 +15,7 @@ const BARCODE_PATTERN = /^[\x21-\x7E]{1,64}$/;
 
 // Mirrors the CHECK constraints on the products table so bad input is answered
 // with a clear 400 instead of surfacing as a database error (500).
-function productProblem({ itemPrice, costPrice, gst, discount, stockPresent, thresholdStock, mfd, expiryDate, barcode }) {
+function productProblem({ itemPrice, costPrice, gst, discount, stockPresent, thresholdStock, mfd, expiryDate, stockUpdatedDate, barcode }) {
   const numbers = { Price: itemPrice, 'Cost price': costPrice, 'GST%': gst, 'Discount%': discount, Stock: stockPresent, 'Threshold stock': thresholdStock };
   for (const [label, value] of Object.entries(numbers)) {
     if (isBlank(value)) continue;
@@ -30,7 +30,7 @@ function productProblem({ itemPrice, costPrice, gst, discount, stockPresent, thr
     if (!isBlank(value) && !Number.isInteger(Number(value))) return `${label} must be a whole number`;
   }
 
-  for (const [label, value] of [['Manufactured date', mfd], ['Expiry date', expiryDate]]) {
+  for (const [label, value] of [['Manufactured date', mfd], ['Expiry date', expiryDate], ['Stock updated date', stockUpdatedDate]]) {
     const isDate = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
     if (!isBlank(value) && !isDate) return `${label} must be a valid date (YYYY-MM-DD)`;
   }
@@ -175,8 +175,8 @@ router.put('/:id', authRequired, requirePermission('products', 'write'), async (
     return res.status(400).json({ message: problem });
   }
 
-  // Cost price and barcode change only when the request includes them, so an
-  // older client that does not know these fields cannot wipe them.
+  // Cost price, barcode, and itemPrice change only when explicitly provided.
+  const hasPrice = !isBlank(itemPrice);
   const hasCost = Object.prototype.hasOwnProperty.call(req.body, 'costPrice');
   const hasBarcode = Object.prototype.hasOwnProperty.call(req.body, 'barcode');
 
@@ -184,7 +184,8 @@ router.put('/:id', authRequired, requirePermission('products', 'write'), async (
     const categoryId = await categoryIdFor(req.user.id, req.user, itemCategory);
     const result = await pool.query(`
       UPDATE products
-      SET item_price = $1, category_id = $2, gst_percent = $3, discount_percent = $4,
+      SET item_price = CASE WHEN $16::boolean THEN $1::numeric ELSE item_price END,
+          category_id = $2, gst_percent = $3, discount_percent = $4,
           manufactured_date = $5, expiry_date = $6, stock_updated_date = $7,
           stock_present = $8, threshold_stock = $9,
           cost_price = CASE WHEN $12::boolean THEN $13::numeric ELSE cost_price END,
@@ -193,10 +194,11 @@ router.put('/:id', authRequired, requirePermission('products', 'write'), async (
       WHERE id = $10 AND owner_user_id = $11
       RETURNING ${PRODUCT_COLUMNS.replace(/p\./g, '')}
     `, [
-      Number(itemPrice) || 0, categoryId, Number(gst) || 0, Number(discount) || 0, mfd || null, expiryDate || null, stockUpdatedDate || null,
+      hasPrice ? Number(itemPrice) : 0, categoryId, Number(gst) || 0, Number(discount) || 0, mfd || null, expiryDate || null, stockUpdatedDate || null,
       Number(stockPresent) || 0, Number(thresholdStock) || 0, id, req.user.id,
       hasCost, hasCost ? normaliseCost(req.body.costPrice) : null,
       hasBarcode, hasBarcode ? normaliseBarcode(req.body.barcode) : null,
+      hasPrice,
     ]);
 
     if (result.rowCount === 0) return res.status(404).json({ message: 'Product not found' });

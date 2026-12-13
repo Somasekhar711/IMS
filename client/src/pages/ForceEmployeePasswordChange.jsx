@@ -1,15 +1,9 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Eye, EyeOff, LockKeyhole, X } from 'lucide-react';
 import { updateEmployeePassword } from '../api';
+import { PASSWORD_RULES } from '../passwordRules';
 
-const passwordRules = [
-  { label: '8+ characters', test: (value) => value.length >= 8 },
-  { label: 'One capital letter', test: (value) => /[A-Z]/.test(value) },
-  { label: 'One number', test: (value) => /\d/.test(value) },
-  { label: 'One special character', test: (value) => /[^A-Za-z0-9]/.test(value) },
-];
-
-export function ForceEmployeePasswordChange({ tempPassword, onChanged }) {
+export function ForceEmployeePasswordChange({ tempPassword, tempToken, onChanged }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -17,7 +11,7 @@ export function ForceEmployeePasswordChange({ tempPassword, onChanged }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const isPasswordValid = passwordRules.every((rule) => rule.test(password));
+  const isPasswordValid = PASSWORD_RULES.every((rule) => rule.test(password));
   const passwordsMatch = password.length > 0 && password === confirmPassword;
 
   const handleSubmit = async (event) => {
@@ -26,8 +20,8 @@ export function ForceEmployeePasswordChange({ tempPassword, onChanged }) {
     setError('');
     setIsSubmitting(true);
     try {
-      await updateEmployeePassword(tempPassword, password);
-      onChanged();
+      const result = await updateEmployeePassword(tempPassword, password, tempToken);
+      onChanged(result?.token);
     } catch (submitError) {
       setError(submitError.message || 'Unable to update password');
     } finally {
@@ -51,7 +45,7 @@ export function ForceEmployeePasswordChange({ tempPassword, onChanged }) {
           <div className="input-wrap"><LockKeyhole size={18} /><input value={password} onChange={(event) => setPassword(event.target.value)} type={showPassword ? 'text' : 'password'} placeholder="Create a password" autoComplete="new-password" required autoFocus /><button className="input-action" type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
         </label>
         <div className="password-rules" aria-live="polite">
-          {passwordRules.map((rule) => {
+          {PASSWORD_RULES.map((rule) => {
             const isValid = rule.test(password);
             return <span className={isValid ? 'is-valid' : 'is-invalid'} key={rule.label}>{isValid ? <Check size={13} /> : <X size={13} />}{rule.label}</span>;
           })}

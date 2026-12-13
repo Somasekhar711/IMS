@@ -15,6 +15,10 @@ export function requirePermission(moduleKey, minLevel) {
       return next();
     }
 
+    if (req.user.mustChangePassword) {
+      return res.status(403).json({ message: 'You must change your temporary password before continuing' });
+    }
+
     try {
       const result = await pool.query(
         'SELECT status, permissions, name, emp_id FROM team_members WHERE id = $1 AND owner_user_id = $2',
@@ -26,7 +30,7 @@ export function requirePermission(moduleKey, minLevel) {
       }
 
       const level = result.rows[0].permissions?.[moduleKey] || 'none';
-      if (LEVEL_RANK[level] < LEVEL_RANK[minLevel]) {
+      if ((LEVEL_RANK[level] ?? 0) < LEVEL_RANK[minLevel]) {
         return res.status(403).json({ message: 'You do not have permission to perform this action' });
       }
 

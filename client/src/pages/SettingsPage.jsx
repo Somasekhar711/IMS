@@ -60,7 +60,10 @@ function SettingsPage({ user, onProfileUpdated }) {
     }
 
     try {
-      await updatePassword(currentPassword, newPassword);
+      const result = await updatePassword(currentPassword, newPassword);
+      if (result?.token) {
+        localStorage.setItem('stockit_token', result.token);
+      }
       setPasswordMessage('Password updated successfully');
       setCurrentPassword('');
       setNewPassword('');

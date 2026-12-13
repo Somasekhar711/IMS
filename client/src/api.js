@@ -69,9 +69,10 @@ export function employeeLogin(warehouseId, empId, password, portal) {
   });
 }
 
-export function updateEmployeePassword(currentPassword, newPassword) {
+export function updateEmployeePassword(currentPassword, newPassword, tokenOverride) {
   return request('/auth/employee-password', {
     method: 'PUT',
+    headers: tokenOverride ? { Authorization: `Bearer ${tokenOverride}` } : undefined,
     body: JSON.stringify({ currentPassword, newPassword }),
   });
 }
@@ -298,4 +299,19 @@ export function updateSecurityQuestion(currentPassword, securityQuestion, securi
     method: 'PUT',
     body: JSON.stringify({ currentPassword, securityQuestion, securityAnswer }),
   });
+}
+
+export async function lookupProductByBarcode(code) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(
+      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,brands,quantity`,
+      { signal: controller.signal }
+    );
+    const data = await response.json();
+    return data?.status === 1 ? data.product : null;
+  } finally {
+    clearTimeout(timer);
+  }
 }

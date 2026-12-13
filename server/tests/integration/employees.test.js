@@ -53,6 +53,23 @@ describe('API: employee accounts and per-module permissions', () => {
     expect(wrongWarehouse.status).toBe(401);
   });
 
+  test('IT-74b temporary-password session cannot access modules until password is changed', async () => {
+    const res = await api().get('/api/products').set(employeeAuth);
+    expect(res.status).toBe(403);
+  });
+
+  test('IT-81 employee replaces the temporary password and the flag is cleared', async () => {
+    const staleAuth = employeeAuth;
+    const res = await api().put('/api/auth/employee-password').set(employeeAuth).send({ currentPassword: member.tempPassword, newPassword: 'Kiran@12345' });
+    expect(res.status).toBe(200);
+    expect(res.body.token).toEqual(expect.any(String));
+    expect((await api().get('/api/products').set(staleAuth)).status).toBe(401);
+
+    const login = await api().post('/api/auth/employee-login').send({ warehouseId: admin.warehouseId, empId: 'EMP001', password: 'Kiran@12345' });
+    expect(login.body.mustChangePassword).toBe(false);
+    employeeAuth = { Authorization: `Bearer ${login.body.token}` };
+  });
+
   test('IT-75 "read" permission lets the employee view products', async () => {
     const res = await api().get('/api/products').set(employeeAuth);
     expect(res.status).toBe(200);
@@ -90,13 +107,6 @@ describe('API: employee accounts and per-module permissions', () => {
       if (!entry) await new Promise((resolve) => setTimeout(resolve, 100));
     }
     expect(entry).toMatchObject({ actorType: 'employee', actorName: 'Kiran (EMP001)', action: 'update' });
-  });
-
-  test('IT-81 employee replaces the temporary password and the flag is cleared', async () => {
-    const res = await api().put('/api/auth/employee-password').set(employeeAuth).send({ currentPassword: member.tempPassword, newPassword: 'Kiran@12345' });
-    expect(res.status).toBe(200);
-    const login = await api().post('/api/auth/employee-login').send({ warehouseId: admin.warehouseId, empId: 'EMP001', password: 'Kiran@12345' });
-    expect(login.body.mustChangePassword).toBe(false);
   });
 
   test('IT-82 permission changes by the admin apply immediately to an existing session', async () => {
